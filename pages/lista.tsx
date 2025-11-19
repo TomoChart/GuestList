@@ -6,6 +6,7 @@ import backgroundLista from './background/background_lista.jpg';
 import { Guest } from '../types/Guest';
 import { formatToZagreb } from '../lib/datetime';
 import { NewGuestForm } from '../components/NewGuestForm';
+import { PasswordGate } from '../components/PasswordGate';
 
 const iqosRegular = localFont({
   src: '../public/fonts/IQOS-Regular.otf',
@@ -1394,4 +1395,10 @@ const ListaPage: React.FC = () => {
   );
 };
 
-export default ListaPage;
+const ListaPageWithGate: React.FC = () => (
+  <PasswordGate>
+    <ListaPage />
+  </PasswordGate>
+);
+
+export default ListaPageWithGate;

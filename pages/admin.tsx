@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Guest } from '../types/Guest';
 import backgroundLista from './background/background_lista.jpg';
+import { PasswordGate } from '../components/PasswordGate';
 
 const pmzCompanyName = 'philip morris zagreb';
 
@@ -779,4 +780,10 @@ const AdminPage: React.FC = () => {
   );
 };
 
-export default AdminPage;
+const AdminPageWithGate: React.FC = () => (
+  <PasswordGate>
+    <AdminPage />
+  </PasswordGate>
+);
+
+export default AdminPageWithGate;
