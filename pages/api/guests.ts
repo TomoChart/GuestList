@@ -4,11 +4,12 @@ import { Fields as F, getGuests } from '../../lib/airtable';
 import { airtableClient, AIRTABLE_TABLE_PATH } from '../../lib/airtableClient';
 
 const CreateBody = z.object({
-  department: z.string().optional(), // PMZ Deparment
-  responsible: z.string().optional(), // PMZ Responsible
-  company: z.string().optional(), // Company
-  guest: z.string().min(1), // Guest (required)
-  plusOne: z.string().optional(), // Plus one
+  organization: z.string().optional(),
+  company: z.string().optional(),
+  guest: z.string().min(1),
+  guestSurname: z.string().min(1),
+  email: z.string().optional(),
+  qrCode: z.string().optional(),
 });
 
 async function createAirtableRecord(fields: Record<string, unknown>) {
@@ -53,11 +54,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       // ✅ Šaljemo SAMO “sigurna” polja (bez single-select vrijednosti poput Arrival Confirmation)
       const fields: Record<string, unknown> = {
-        [F.department]: body.department ?? '',
-        [F.responsible]: body.responsible ?? '',
+        [F.organization]: body.organization ?? '',
         [F.company]: body.company ?? '',
         [F.guest]: body.guest,
-        [F.plusOne]: body.plusOne ?? '',
+        [F.guestSurname]: body.guestSurname,
+        [F.email]: body.email ?? '',
+        [F.qrCode]: body.qrCode ?? '',
         // ne šaljemo checkboxe: prazno = false u Airtableu
         // ne šaljemo "Arrival Confirmation" (single select može odbiti nepostojeću opciju)
       };

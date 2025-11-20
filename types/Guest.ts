@@ -1,13 +1,13 @@
 export interface Guest {
   id: string;
-  department: string;
-  responsible: string;
-  company: string;
+  organization: string;
   guestName: string;
-  companionName?: string;
+  guestSurname: string;
+  email: string;
+  company: string;
+  qrCode: string;
   arrivalConfirmation: 'YES' | 'NO' | '';
   checkInGuest: boolean;
-  checkInCompanion: boolean;
   checkInTime?: string;
   giftReceived: boolean;
   giftReceivedTime?: string;

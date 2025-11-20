@@ -14,12 +14,13 @@ const iqosRegular = localFont({
 });
 
 type SortKey =
-  | 'responsible'
+  | 'organization'
   | 'company'
   | 'guestName'
-  | 'companionName'
+  | 'guestSurname'
+  | 'email'
+  | 'qrCode'
   | 'checkInGuest'
-  | 'checkInCompanion'
   | 'checkInTime'
   | 'arrivalConfirmation'
   | 'giftReceived';
@@ -27,23 +28,25 @@ type SortKey =
 type SortDirection = 'asc' | 'desc';
 
 type ColumnFilterState = {
-  responsible: string;
+  organization: string;
   company: string;
   guestName: string;
-  companionName: string;
+  guestSurname: string;
+  email: string;
+  qrCode: string;
   checkInGuest: '' | 'yes' | 'no';
-  checkInCompanion: '' | 'yes' | 'no';
   checkInTime: string;
   giftReceived: '' | 'yes' | 'no';
 };
 
 const initialFilters: ColumnFilterState = {
-  responsible: '',
+  organization: '',
   company: '',
   guestName: '',
-  companionName: '',
+  guestSurname: '',
+  email: '',
+  qrCode: '',
   checkInGuest: '',
-  checkInCompanion: '',
   checkInTime: '',
   giftReceived: '',
 };
@@ -57,11 +60,7 @@ const ListaPage: React.FC = () => {
   const [sortKey, setSortKey] = useState<SortKey>('guestName');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [searchTerm, setSearchTerm] = useState('');
-  const [searchMode, setSearchMode] = useState<'guest' | 'plusOne' | 'company'>('guest');
-  const [isResponsibleOpen, setIsResponsibleOpen] = useState(true);
   const [statusFilter, setStatusFilter] = useState<'all' | 'arrived' | 'expected'>('all');
-  const [companionDrafts, setCompanionDrafts] = useState<Record<string, string>>({});
-  const [focusedCompanionId, setFocusedCompanionId] = useState<string | null>(null);
   const [variant, setVariant] = useState<'v1' | 'v2'>('v1');
   const [recentlyAddedIds, setRecentlyAddedIds] = useState<string[]>([]);
   const [isNewGuestModalOpen, setIsNewGuestModalOpen] = useState(false);
@@ -83,23 +82,9 @@ const ListaPage: React.FC = () => {
     initializeOfflineQueue();
   }, []);
 
-  const searchPlaceholder = useMemo(() => {
-    switch (searchMode) {
-      case 'plusOne':
-        return 'Pretraga po plus one gostu...';
-      case 'company':
-        return 'Pretraga po kompaniji...';
-      default:
-        return 'Pretraga po gostu (ime ili prezime)...';
-    }
-  }, [searchMode]);
-
-  const handleSearchModeToggle = useCallback(
-    (mode: 'guest' | 'plusOne' | 'company') => {
-      setSearchMode((current) => (current === mode && mode !== 'guest' ? 'guest' : mode));
-      focusSearchInput();
-    },
-    [focusSearchInput]
+  const searchPlaceholder = useMemo(
+    () => 'Pretraga po gostu, organizaciji ili kompaniji...',
+    []
   );
 
   const handleOpenNewGuestModal = useCallback(() => {
@@ -464,28 +449,6 @@ const ListaPage: React.FC = () => {
     fetchGuests();
   }, []);
 
-  const responsibleOptions = useMemo(() => {
-    const counts = guests.reduce<Record<string, { total: number; pmzCount: number }>>((acc, guest) => {
-      const responsible = guest.responsible?.trim();
-      if (!responsible) {
-        return acc;
-      }
-
-      const entry = acc[responsible] ?? { total: 0, pmzCount: 0 };
-      entry.total += 1;
-      if ((guest.company ?? '').trim().toLowerCase() === 'philip morris zagreb') {
-        entry.pmzCount += 1;
-      }
-      acc[responsible] = entry;
-      return acc;
-    }, {});
-
-    return Object.entries(counts)
-      .filter(([, info]) => !(info.total === 1 && info.pmzCount === 1))
-      .map(([name]) => name)
-      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-  }, [guests]);
-
   const filteredGuests = useMemo(() => {
     const includesInsensitive = (value: string | undefined, search: string) =>
       (value ?? '').toLowerCase().includes(search.toLowerCase());
@@ -494,25 +457,16 @@ const ListaPage: React.FC = () => {
 
     return guests.filter((guest) => {
       if (searchNeedle) {
-        if (searchMode === 'guest') {
-          const guestName = (guest.guestName ?? '').toLowerCase();
-          const nameParts = guestName.split(/\s+/).filter(Boolean);
-          const matchesFullName = guestName.startsWith(searchNeedle);
-          const matchesAnyPart = nameParts.some((part) => part.startsWith(searchNeedle));
+        const matchesAnyField = [
+          guest.guestName,
+          guest.guestSurname,
+          guest.organization,
+          guest.company,
+          guest.email,
+          guest.qrCode,
+        ].some((value) => includesInsensitive(value, searchNeedle));
 
-          if (!matchesFullName && !matchesAnyPart) {
-            return false;
-          }
-        } else if (searchMode === 'plusOne') {
-          const companionName = (guest.companionName ?? '').toLowerCase();
-          const nameParts = companionName.split(/\s+/).filter(Boolean);
-          const matchesFullName = companionName.startsWith(searchNeedle);
-          const matchesAnyPart = nameParts.some((part) => part.startsWith(searchNeedle));
-
-          if (!matchesFullName && !matchesAnyPart) {
-            return false;
-          }
-        } else if (!includesInsensitive(guest.company, searchNeedle)) {
+        if (!matchesAnyField) {
           return false;
         }
       }
@@ -525,10 +479,6 @@ const ListaPage: React.FC = () => {
         return false;
       }
 
-      if (columnFilters.responsible && !includesInsensitive(guest.responsible, columnFilters.responsible)) {
-        return false;
-      }
-
       if (columnFilters.company && !includesInsensitive(guest.company, columnFilters.company)) {
         return false;
       }
@@ -537,7 +487,19 @@ const ListaPage: React.FC = () => {
         return false;
       }
 
-      if (columnFilters.companionName && !includesInsensitive(guest.companionName, columnFilters.companionName)) {
+      if (columnFilters.guestSurname && !includesInsensitive(guest.guestSurname, columnFilters.guestSurname)) {
+        return false;
+      }
+
+      if (columnFilters.organization && !includesInsensitive(guest.organization, columnFilters.organization)) {
+        return false;
+      }
+
+      if (columnFilters.email && !includesInsensitive(guest.email, columnFilters.email)) {
+        return false;
+      }
+
+      if (columnFilters.qrCode && !includesInsensitive(guest.qrCode, columnFilters.qrCode)) {
         return false;
       }
 
@@ -546,14 +508,6 @@ const ListaPage: React.FC = () => {
       }
 
       if (columnFilters.checkInGuest === 'no' && guest.checkInGuest) {
-        return false;
-      }
-
-      if (columnFilters.checkInCompanion === 'yes' && !guest.checkInCompanion) {
-        return false;
-      }
-
-      if (columnFilters.checkInCompanion === 'no' && guest.checkInCompanion) {
         return false;
       }
 
@@ -574,7 +528,7 @@ const ListaPage: React.FC = () => {
 
       return true;
     });
-  }, [guests, columnFilters, searchTerm, searchMode, statusFilter]);
+  }, [guests, columnFilters, searchTerm, statusFilter]);
 
   const sortedGuests = useMemo(() => {
     const data = [...filteredGuests];
@@ -591,18 +545,20 @@ const ListaPage: React.FC = () => {
 
       const getValue = (guest: Guest): string | number | boolean => {
         switch (sortKey) {
-          case 'responsible':
-            return guest.responsible.toLowerCase();
+          case 'organization':
+            return guest.organization.toLowerCase();
           case 'company':
             return guest.company.toLowerCase();
           case 'guestName':
             return guest.guestName.toLowerCase();
-          case 'companionName':
-            return (guest.companionName ?? '').toLowerCase();
+          case 'guestSurname':
+            return guest.guestSurname.toLowerCase();
+          case 'email':
+            return guest.email.toLowerCase();
+          case 'qrCode':
+            return guest.qrCode.toLowerCase();
           case 'checkInGuest':
             return guest.checkInGuest;
-          case 'checkInCompanion':
-            return guest.checkInCompanion;
           case 'checkInTime':
             return guest.checkInTime ? Date.parse(guest.checkInTime) || guest.checkInTime : '';
           case 'arrivalConfirmation':
@@ -640,12 +596,13 @@ const ListaPage: React.FC = () => {
   const handleExportExcel = useCallback(() => {
     const header = [
       '#',
-      'PMZ Responsible',
-      'Company',
-      'Guest Name',
-      'Plus One Name',
+      'Organization',
+      'Guest name',
+      'Guest surname',
+      'email',
+      'Company_name',
+      'QR kod',
       'Guest CheckIn',
-      'Plus One CheckIn',
       'CheckIn Time',
       'Arrival Confirmation',
       'Gift Received',
@@ -654,12 +611,12 @@ const ListaPage: React.FC = () => {
 
     const rows = sortedGuests.map((guest, index) => [
       index + 1,
-      guest.responsible,
-      guest.company,
+      guest.organization,
       guest.guestName,
-      guest.companionName ?? '',
+      guest.guestSurname,
+      guest.email,
+      guest.company,
       guest.checkInGuest ? 'Yes' : 'No',
-      guest.checkInCompanion ? 'Yes' : 'No',
       guest.checkInTime ? formatToZagreb(guest.checkInTime) ?? guest.checkInTime : '',
       guest.arrivalConfirmation ?? '',
       guest.giftReceived ? 'Yes' : 'No',
@@ -681,81 +638,8 @@ const ListaPage: React.FC = () => {
     }
   };
 
-  const handleFilterChange = <K extends keyof ColumnFilterState>(key: K, value: ColumnFilterState[K]) => {
-    setColumnFilters((current) => ({
-      ...current,
-      [key]: value,
-    }));
-  };
-
-  const getCompanionValue = (guest: Guest) => companionDrafts[guest.id] ?? guest.companionName ?? '';
-
-  async function persistCompanionName(guest: Guest) {
-    const draftValue = companionDrafts[guest.id];
-    const targetValue = draftValue !== undefined ? draftValue : guest.companionName ?? '';
-    const normalizedValue = targetValue.trim();
-    const previousValue = guest.companionName ?? '';
-
-    if (normalizedValue === previousValue.trim()) {
-      setCompanionDrafts((prev) => {
-        const next = { ...prev };
-        delete next[guest.id];
-        return next;
-      });
-      return;
-    }
-
-    setGuests((prev) =>
-      prev.map((current) =>
-        current.id === guest.id
-          ? {
-              ...current,
-              companionName: normalizedValue.length > 0 ? normalizedValue : undefined,
-            }
-          : current
-      )
-    );
-
-    try {
-      const result = await sendOfflineRequest({
-        url: '/api/companion',
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: { recordId: guest.id, name: normalizedValue },
-      });
-
-      setCompanionDrafts((prev) => {
-        const next = { ...prev };
-        delete next[guest.id];
-        return next;
-      });
-
-      if (result.status === 'queued') {
-        return;
-      }
-
-      if (!result.response.ok) {
-        throw new Error('Failed to save plus one');
-      }
-    } catch (err) {
-      console.error(err);
-      setGuests((prev) =>
-        prev.map((current) =>
-          current.id === guest.id
-            ? { ...current, companionName: previousValue.length > 0 ? previousValue : undefined }
-            : current
-        )
-      );
-
-      setCompanionDrafts((prev) => ({
-        ...prev,
-        [guest.id]: previousValue,
-      }));
-    }
-  }
-
   // Helper for POST requests
-  async function markArrived(recordId: string, field: 'guest' | 'plusOne' | 'gift', value: boolean) {
+  async function markArrived(recordId: string, field: 'guest' | 'gift', value: boolean) {
     const result = await sendOfflineRequest({
       url: '/api/checkin',
       method: 'POST',
@@ -774,10 +658,9 @@ const ListaPage: React.FC = () => {
   }
 
   // Optimistic handler
-  async function handleArrived(rowId: string, field: 'guest' | 'plusOne' | 'gift', to: boolean) {
+  async function handleArrived(rowId: string, field: 'guest' | 'gift', to: boolean) {
     const previousGuest = guests.find((guest) => guest.id === rowId);
-    const optimisticTimestamp =
-      to && (field === 'guest' || field === 'plusOne') ? new Date().toISOString() : undefined;
+    const optimisticTimestamp = to && field === 'guest' ? new Date().toISOString() : undefined;
 
     // Optimistic UI update
     setGuests((prev) =>
@@ -788,24 +671,15 @@ const ListaPage: React.FC = () => {
 
         if (field === 'guest') {
           next.checkInGuest = to;
-        } else if (field === 'plusOne') {
-          next.checkInCompanion = to;
         } else {
           next.giftReceived = to;
         }
 
-        if (field === 'guest' || field === 'plusOne') {
+        if (field === 'guest') {
           if (to) {
             next.checkInTime = optimisticTimestamp;
           } else {
-            const guestAfter = field === 'guest' ? to : next.checkInGuest;
-            const companionAfter = field === 'plusOne' ? to : next.checkInCompanion;
-
-            if (!guestAfter && !companionAfter) {
-              next.checkInTime = undefined;
-            } else if (previousGuest?.checkInTime) {
-              next.checkInTime = previousGuest.checkInTime;
-            }
+            next.checkInTime = previousGuest?.checkInTime;
           }
         }
 
@@ -824,14 +698,12 @@ const ListaPage: React.FC = () => {
 
           if (!previousGuest) {
             if (field === 'guest') return { ...g, checkInGuest: !to };
-            if (field === 'plusOne') return { ...g, checkInCompanion: !to };
             return { ...g, giftReceived: !to };
           }
 
           return {
             ...g,
             checkInGuest: previousGuest.checkInGuest,
-            checkInCompanion: previousGuest.checkInCompanion,
             giftReceived: previousGuest.giftReceived,
             checkInTime: previousGuest.checkInTime,
           };
@@ -842,23 +714,24 @@ const ListaPage: React.FC = () => {
 
   function handleGuestCreated(row: {
     id: string;
-    department?: string;
-    responsible?: string;
+    organization?: string;
     company?: string;
     guest: string;
-    plusOne?: string;
+    guestSurname?: string;
+    email?: string;
+    qrCode?: string;
   }) {
     setGuests((prev) => [
       {
         id: row.id,
-        department: row.department ?? '',
-        responsible: row.responsible ?? '',
+        organization: row.organization ?? '',
         company: row.company ?? '',
         guestName: row.guest,
-        companionName: row.plusOne ? row.plusOne : undefined,
+        guestSurname: row.guestSurname ?? '',
+        email: row.email ?? '',
+        qrCode: row.qrCode ?? '',
         arrivalConfirmation: '',
         checkInGuest: false,
-        checkInCompanion: false,
         checkInTime: undefined,
         giftReceived: false,
         giftReceivedTime: undefined,
@@ -1026,41 +899,6 @@ const ListaPage: React.FC = () => {
                 gap: 'clamp(8px, 2.5vw, 12px)',
                 flexWrap: 'wrap',
                 alignItems: 'center',
-                marginTop: '12px',
-              }}
-            >
-              {(
-                [
-                  { label: 'Search Guest', value: 'guest' as const },
-                  { label: 'Search PlusOne', value: 'plusOne' as const },
-                  { label: 'Search by Company', value: 'company' as const },
-                ]
-              ).map((option) => {
-                const isActive = searchMode === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className="status-chip"
-                    style={{
-                      ...(theme.statusChipBase as React.CSSProperties),
-                      ...(isActive ? (theme.statusChipActive as React.CSSProperties) : {}),
-                      ...(theme.utilityButton as React.CSSProperties),
-                    }}
-                    onClick={() => handleSearchModeToggle(option.value)}
-                    aria-pressed={isActive}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                gap: 'clamp(8px, 2.5vw, 12px)',
-                flexWrap: 'wrap',
-                alignItems: 'center',
                 marginTop: '16px',
               }}
             >
@@ -1072,37 +910,12 @@ const ListaPage: React.FC = () => {
                 }}
                 onClick={() => {
                   setSearchTerm('');
-                  setSearchMode('guest');
                   setColumnFilters({ ...initialFilters });
                   setStatusFilter('all');
                 }}
               >
                 Reset filters
               </button>
-              <button
-                className="status-chip"
-                style={{
-                  ...(theme.statusChipBase as React.CSSProperties),
-                  ...(theme.utilityButton as React.CSSProperties),
-                }}
-                onClick={() => setIsResponsibleOpen((prev) => !prev)}
-              >
-                PMZ Responsible
-              </button>
-              {isResponsibleOpen && (
-                <select
-                  value={columnFilters.responsible}
-                  onChange={(event) => handleFilterChange('responsible', event.target.value)}
-                  style={theme.selectStyle}
-                >
-                  <option value="">Svi odgovorni</option>
-                  {responsibleOptions.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              )}
             </div>
           </div>
         </div>
@@ -1120,23 +933,26 @@ const ListaPage: React.FC = () => {
           <table className="guest-table" style={theme.tableStyle}>
             <thead style={theme.theadStyle}>
               <tr>
-                <th style={theme.thStyle} onClick={() => handleSort('responsible')}>
-                  PMZ Responsible
-                </th>
-                <th style={theme.thStyle} onClick={() => handleSort('company')}>
-                  Company
+                <th style={theme.thStyle} onClick={() => handleSort('organization')}>
+                  Organization
                 </th>
                 <th style={theme.thStyle} onClick={() => handleSort('guestName')}>
                   Guest name
                 </th>
-                <th style={theme.thStyle} onClick={() => handleSort('companionName')}>
-                  Plus one name
+                <th style={theme.thStyle} onClick={() => handleSort('guestSurname')}>
+                  Guest surname
+                </th>
+                <th style={theme.thStyle} onClick={() => handleSort('email')}>
+                  email
+                </th>
+                <th style={theme.thStyle} onClick={() => handleSort('company')}>
+                  Company_name
+                </th>
+                <th style={theme.thStyle} onClick={() => handleSort('qrCode')}>
+                  QR kod
                 </th>
                 <th style={theme.thStyle} onClick={() => handleSort('checkInGuest')}>
                   Guest CheckIn
-                </th>
-                <th style={theme.thStyle} onClick={() => handleSort('checkInCompanion')}>
-                  Plus one CheckIn
                 </th>
                 <th style={theme.thStyle} onClick={() => handleSort('checkInTime')}>
                   CheckIn Time
@@ -1159,13 +975,13 @@ const ListaPage: React.FC = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9} style={emptyMessageStyle}>
+                  <td colSpan={10} style={emptyMessageStyle}>
                     Učitavanje gostiju…
                   </td>
                 </tr>
               ) : sortedGuests.length === 0 ? (
                 <tr>
-                  <td colSpan={9} style={emptyMessageStyle}>
+                  <td colSpan={10} style={emptyMessageStyle}>
                     Nema rezultata za odabrane filtere.
                   </td>
                 </tr>
@@ -1180,8 +996,23 @@ const ListaPage: React.FC = () => {
                   return (
                     <tr key={guest.id} className={theme.variantRowClass} style={rowStyle}>
                       <td style={theme.tdStyle}>
-                        <span className="truncate-cell" title={guest.responsible}>
-                          {guest.responsible}
+                        <span className="truncate-cell" title={guest.organization}>
+                          {guest.organization}
+                        </span>
+                      </td>
+                      <td style={theme.tdStyle}>
+                        <span className="truncate-cell" title={guest.guestName}>
+                          {guest.guestName}
+                        </span>
+                      </td>
+                      <td style={theme.tdStyle}>
+                        <span className="truncate-cell" title={guest.guestSurname}>
+                          {guest.guestSurname}
+                        </span>
+                      </td>
+                      <td style={theme.tdStyle}>
+                        <span className="truncate-cell" title={guest.email}>
+                          {guest.email}
                         </span>
                       </td>
                       <td style={theme.tdStyle}>
@@ -1190,58 +1021,9 @@ const ListaPage: React.FC = () => {
                         </span>
                       </td>
                       <td style={theme.tdStyle}>
-                        <span className="truncate-cell" title={guest.guestName}>
-                          {guest.guestName}
+                        <span className="truncate-cell" title={guest.qrCode}>
+                          {guest.qrCode}
                         </span>
-                      </td>
-                      <td style={{ ...theme.tdStyle, minWidth: '220px' }}>
-                        <input
-                          value={getCompanionValue(guest)}
-                          onChange={(event) =>
-                            setCompanionDrafts((prev) => ({ ...prev, [guest.id]: event.target.value }))
-                          }
-                          onFocus={() => setFocusedCompanionId(guest.id)}
-                          onBlur={() => {
-                            setFocusedCompanionId((prev) => (prev === guest.id ? null : prev));
-                            void persistCompanionName(guest);
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter') {
-                              event.currentTarget.blur();
-                            }
-                            if (event.key === 'Escape') {
-                              setCompanionDrafts((prev) => {
-                                const next = { ...prev };
-                                delete next[guest.id];
-                                return next;
-                              });
-                              event.currentTarget.blur();
-                            }
-                          }}
-                          placeholder="Upiši ime i prezime"
-                          style={{
-                            width: '100%',
-                            padding: '8px 10px',
-                            borderRadius: '10px',
-                            border:
-                              focusedCompanionId === guest.id
-                                ? '1px solid rgba(15, 23, 42, 0.35)'
-                                : '1px solid transparent',
-                            backgroundColor:
-                              focusedCompanionId === guest.id
-                                ? variant === 'v2'
-                                  ? 'rgba(255, 255, 255, 0.85)'
-                                  : 'rgba(255, 255, 255, 0.9)'
-                                : 'transparent',
-                            color:
-                              focusedCompanionId === guest.id
-                                ? variant === 'v2'
-                                  ? '#082f49'
-                                  : '#0f172a'
-                                : 'inherit',
-                            transition: 'background-color 0.2s ease, border-color 0.2s ease',
-                          }}
-                        />
                       </td>
                       <td style={theme.tdStyle}>
                         <button
@@ -1249,21 +1031,6 @@ const ListaPage: React.FC = () => {
                           onClick={() => handleArrived(guest.id, 'guest', !guest.checkInGuest)}
                         >
                           {guest.checkInGuest ? 'Undo guest' : 'Arrival'}
-                        </button>
-                      </td>
-                      <td style={theme.tdStyle}>
-                        <button
-                          style={theme.actionButton(
-                            guest.checkInCompanion,
-                            getCompanionValue(guest).trim().length === 0
-                          )}
-                          disabled={getCompanionValue(guest).trim().length === 0}
-                          onClick={() =>
-                            getCompanionValue(guest).trim().length > 0 &&
-                            handleArrived(guest.id, 'plusOne', !guest.checkInCompanion)
-                          }
-                        >
-                          {guest.checkInCompanion ? 'Undo plus one' : 'Arrive'}
                         </button>
                       </td>
                       <td style={theme.tdStyle}>
