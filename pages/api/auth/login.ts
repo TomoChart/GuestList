@@ -25,8 +25,16 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 
   if (adminPin === pin) {
-    // HttpOnly cookie with role
-    res.setHeader('Set-Cookie', `role=admin; HttpOnly; Path=/; SameSite=Lax`);
+    // HttpOnly cookie with role — Secure in production
+    const isProduction = process.env.NODE_ENV === 'production';
+    const cookieFlags = [
+      'HttpOnly',
+      'Path=/',
+      'SameSite=Lax',
+      isProduction ? 'Secure' : '',
+    ].filter(Boolean).join('; ');
+
+    res.setHeader('Set-Cookie', `role=admin; ${cookieFlags}`);
     return res.status(200).json({ message: 'Login successful' });
   }
 

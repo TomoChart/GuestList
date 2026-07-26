@@ -2,44 +2,83 @@ import React, { useEffect, useState } from 'react';
 
 interface PasswordGateProps {
   children: React.ReactNode;
-  requiredPassword?: string;
 }
 
-const PASSWORD_STORAGE_KEY = 'guestlist-authenticated';
-
-export const PasswordGate: React.FC<PasswordGateProps> = ({
-  children,
-  requiredPassword = 'entrY20',
-}) => {
+export const PasswordGate: React.FC<PasswordGateProps> = ({ children }) => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isAuthorized, setIsAuthorized] = useState(false);
+  const [isChecking, setIsChecking] = useState(true);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
+    let cancelled = false;
+
+    async function checkAuth() {
+      try {
+        const response = await fetch('/api/auth/check');
+        if (!cancelled && response.ok) {
+          const data = await response.json();
+          if (data.authorized) {
+            setIsAuthorized(true);
+          }
+        }
+      } catch {
+        // Not authenticated or network error — show login
+      } finally {
+        if (!cancelled) {
+          setIsChecking(false);
+        }
+      }
     }
 
-    const isStored = window.sessionStorage.getItem(PASSWORD_STORAGE_KEY);
-    if (isStored === 'true') {
-      setIsAuthorized(true);
-    }
+    checkAuth();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    setError(null);
 
-    if (password === requiredPassword) {
-      setIsAuthorized(true);
-      if (typeof window !== 'undefined') {
-        window.sessionStorage.setItem(PASSWORD_STORAGE_KEY, 'true');
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: password }),
+      });
+
+      if (response.ok) {
+        setIsAuthorized(true);
+        setPassword('');
+      } else {
+        const data = await response.json().catch(() => ({}));
+        setError(data.error || 'Pogrešna šifra. Pokušajte ponovno.');
+        setPassword('');
       }
-      setError(null);
+    } catch {
+      setError('Greška prijavljivanja. Pokušajte ponovno.');
       setPassword('');
-    } else {
-      setError('Pogrešna šifra. Pokušajte ponovno.');
     }
   };
+
+  if (isChecking) {
+    return (
+      <div
+        style={{
+          position: 'fixed',
+          inset: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'linear-gradient(145deg, rgba(3,7,18,0.92), rgba(15,23,42,0.85))',
+          zIndex: 9999,
+        }}
+      >
+        <p style={{ color: '#94a3b8', fontSize: '1rem' }}>Provjera autentikacije...</p>
+      </div>
+    );
+  }
 
   if (isAuthorized) {
     return <>{children}</>;
