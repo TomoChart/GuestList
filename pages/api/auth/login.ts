@@ -2,7 +2,6 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { z } from 'zod';
 
 const BodySchema = z.object({
-  role: z.literal('admin').optional(),
   pin: z.string().min(1),
 });
 
@@ -25,8 +24,18 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
   }
 
   if (adminPin === pin) {
-    // HttpOnly cookie with role
-    res.setHeader('Set-Cookie', `role=admin; HttpOnly; Path=/; SameSite=Lax`);
+    const isProduction = process.env.NODE_ENV === 'production';
+    // HttpOnly cookie with role — Secure in production
+    const cookieParts = [
+      'role=admin',
+      'HttpOnly',
+      'Path=/',
+      'SameSite=Lax',
+      isProduction ? 'Secure' : '',
+      `Max-Age=${24 * 60 * 60}`, // 24 hours
+    ].filter(Boolean);
+
+    res.setHeader('Set-Cookie', cookieParts.join('; '));
     return res.status(200).json({ message: 'Login successful' });
   }
 
