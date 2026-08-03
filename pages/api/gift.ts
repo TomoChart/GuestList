@@ -1,7 +1,8 @@
 import { NextApiRequest, NextApiResponse } from 'next';
 import { toggleGift } from '../../lib/airtable';
+import { requireAuth } from '../../lib/auth';
 
-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+export default requireAuth(async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { recordId, value } = req.body;
 
   if (!recordId || value === undefined) {
@@ -15,4 +16,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     console.error('Error updating gift status:', error);
     res.status(500).json({ error: 'Failed to update gift status' });
   }
-}
+});

@@ -9,11 +9,9 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@tanstack/react-virtual": "^3.13.12",
     "autoprefixer": "^10.4.21",
     "axios": "^1.12.2",
     "dayjs": "^1.11.18",
-    "fuse.js": "^7.1.0",
     "localforage": "^1.10.0",
     "next": "^15.5.22",
     "react": "19.1.0",

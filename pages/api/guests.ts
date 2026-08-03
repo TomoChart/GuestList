@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { z } from 'zod';
 import { Fields as F, getGuests } from '../../lib/airtable';
 import { airtableClient, AIRTABLE_TABLE_PATH } from '../../lib/airtableClient';
+import { requireAuth } from '../../lib/auth';
 
 const CreateBody = z.object({
   department: z.string().optional(), // PMZ Deparment
@@ -42,7 +43,7 @@ async function handleGet(req: NextApiRequest, res: NextApiResponse) {
   }
 }
 
-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+export default requireAuth(async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === 'GET') {
     return handleGet(req, res);
   }
@@ -71,7 +72,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
   }
 
-  // …ostavi tvoj postojeći GET ovdje (ne diramo)
   res.setHeader('Allow', 'GET, POST');
   return res.status(405).json({ error: 'Method Not Allowed' });
-}
+});
