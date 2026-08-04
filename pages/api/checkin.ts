@@ -7,13 +7,12 @@ import { requireAuth } from '../../lib/auth';
 
 const FIELDS = {
   guest: 'Guest CheckIn',
-  plusOne: 'Plus one CheckIn',
   gift: 'Farewell gift',
 } as const;
 
 const Body = z.object({
   recordId: z.string().min(1),
-  field: z.enum(['guest', 'plusOne', 'gift']),
+  field: z.enum(['guest', 'gift']),
   value: z.boolean(),
 });
 

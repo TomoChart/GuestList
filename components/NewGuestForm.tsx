@@ -1,39 +1,43 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 type FormState = {
-  guest: string;
+  guestName: string;
+  guestSurname: string;
+  email: string;
   company: string;
-  department: string;
-  responsible: string;
-  plusOne: string;
+  organization: string;
+  qrCode: string;
 };
 
 type CreatePayload = {
   guest: string;
+  guestSurname: string;
+  email?: string;
   company?: string;
-  department?: string;
-  responsible?: string;
-  plusOne?: string;
+  organization?: string;
+  qrCode?: string;
 };
 
 type NewGuestFormProps = {
   onCreated: (row: {
     id: string;
-    department?: string;
-    responsible?: string;
+    organization?: string;
     company?: string;
     guest: string;
-    plusOne?: string;
+    guestSurname?: string;
+    email?: string;
+    qrCode?: string;
   }) => void;
   onCancel?: () => void;
 };
 
 const initialState: FormState = {
-  guest: '',
+  guestName: '',
+  guestSurname: '',
+  email: '',
   company: '',
-  department: '',
-  responsible: '',
-  plusOne: '',
+  organization: '',
+  qrCode: '',
 };
 
 export function NewGuestForm({ onCreated, onCancel }: NewGuestFormProps) {
@@ -47,11 +51,12 @@ export function NewGuestForm({ onCreated, onCancel }: NewGuestFormProps) {
   }, []);
 
   const trimmedForm = useMemo(() => ({
-    guest: form.guest.trim(),
+    guestName: form.guestName.trim(),
+    guestSurname: form.guestSurname.trim(),
+    email: form.email.trim(),
     company: form.company.trim(),
-    department: form.department.trim(),
-    responsible: form.responsible.trim(),
-    plusOne: form.plusOne.trim(),
+    organization: form.organization.trim(),
+    qrCode: form.qrCode.trim(),
   }), [form]);
 
   const handleChange = <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -67,7 +72,7 @@ export function NewGuestForm({ onCreated, onCancel }: NewGuestFormProps) {
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!trimmedForm.guest) {
+    if (!trimmedForm.guestName || !trimmedForm.guestSurname) {
       setError('Guest name is required.');
       guestInputRef.current?.focus();
       return;
@@ -77,11 +82,12 @@ export function NewGuestForm({ onCreated, onCancel }: NewGuestFormProps) {
     setIsLoading(true);
 
     const payload: CreatePayload = {
-      guest: trimmedForm.guest,
+      guest: trimmedForm.guestName,
+      guestSurname: trimmedForm.guestSurname,
+      email: trimmedForm.email || undefined,
       company: trimmedForm.company || undefined,
-      department: trimmedForm.department || undefined,
-      responsible: trimmedForm.responsible || undefined,
-      plusOne: trimmedForm.plusOne || undefined,
+      organization: trimmedForm.organization || undefined,
+      qrCode: trimmedForm.qrCode || undefined,
     };
 
     try {
@@ -103,11 +109,12 @@ export function NewGuestForm({ onCreated, onCancel }: NewGuestFormProps) {
 
       onCreated({
         id: data.id as string,
-        guest: trimmedForm.guest,
+        guest: trimmedForm.guestName,
+        guestSurname: trimmedForm.guestSurname,
+        email: trimmedForm.email || undefined,
         company: trimmedForm.company || undefined,
-        department: trimmedForm.department || undefined,
-        responsible: trimmedForm.responsible || undefined,
-        plusOne: trimmedForm.plusOne || undefined,
+        organization: trimmedForm.organization || undefined,
+        qrCode: trimmedForm.qrCode || undefined,
       });
 
       setForm(initialState);
@@ -138,13 +145,13 @@ export function NewGuestForm({ onCreated, onCancel }: NewGuestFormProps) {
     >
       <div style={{ display: 'grid', gap: '8px' }}>
         <label className="text-sm font-medium text-white" htmlFor="new-guest-name">
-          Guest
+          Guest name
         </label>
         <input
           id="new-guest-name"
           ref={guestInputRef}
-          value={form.guest}
-          onChange={(event) => handleChange('guest', event.target.value)}
+          value={form.guestName}
+          onChange={(event) => handleChange('guestName', event.target.value)}
           placeholder="Enter guest name"
           className="rounded-lg bg-white/20 border border-white/30 text-white placeholder-white/70 px-3 py-2"
           required
@@ -157,8 +164,34 @@ export function NewGuestForm({ onCreated, onCancel }: NewGuestFormProps) {
         )}
       </div>
       <div style={{ display: 'grid', gap: '8px' }}>
+        <label className="text-sm font-medium text-white" htmlFor="new-guest-surname">
+          Guest surname
+        </label>
+        <input
+          id="new-guest-surname"
+          value={form.guestSurname}
+          onChange={(event) => handleChange('guestSurname', event.target.value)}
+          placeholder="Enter guest surname"
+          className="rounded-lg bg-white/20 border border-white/30 text-white placeholder-white/70 px-3 py-2"
+          required
+        />
+      </div>
+      <div style={{ display: 'grid', gap: '8px' }}>
+        <label className="text-sm font-medium text-white" htmlFor="new-guest-email">
+          Email <span className="text-white text-xs">(optional)</span>
+        </label>
+        <input
+          id="new-guest-email"
+          type="email"
+          value={form.email}
+          onChange={(event) => handleChange('email', event.target.value)}
+          placeholder="Email"
+          className="rounded-lg bg-white/20 border border-white/30 text-white placeholder-white/70 px-3 py-2"
+        />
+      </div>
+      <div style={{ display: 'grid', gap: '8px' }}>
         <label className="text-sm font-medium text-white" htmlFor="new-guest-company">
-          Company <span className="text-white text-xs">(optional)</span>
+          Company_name <span className="text-white text-xs">(optional)</span>
         </label>
         <input
           id="new-guest-company"
@@ -169,38 +202,26 @@ export function NewGuestForm({ onCreated, onCancel }: NewGuestFormProps) {
         />
       </div>
       <div style={{ display: 'grid', gap: '8px' }}>
-        <label className="text-sm font-medium text-white" htmlFor="new-guest-department">
-          PMZ Department <span className="text-white text-xs">(optional)</span>
+        <label className="text-sm font-medium text-white" htmlFor="new-guest-organization">
+          Organization <span className="text-white text-xs">(optional)</span>
         </label>
         <input
-          id="new-guest-department"
-          value={form.department}
-          onChange={(event) => handleChange('department', event.target.value)}
-          placeholder="Department"
+          id="new-guest-organization"
+          value={form.organization}
+          onChange={(event) => handleChange('organization', event.target.value)}
+          placeholder="Organization"
           className="rounded-lg bg-white/20 border border-white/30 text-white placeholder-white/70 px-3 py-2"
         />
       </div>
       <div style={{ display: 'grid', gap: '8px' }}>
-        <label className="text-sm font-medium text-white" htmlFor="new-guest-responsible">
-          PMZ Responsible <span className="text-white text-xs">(optional)</span>
+        <label className="text-sm font-medium text-white" htmlFor="new-guest-qr">
+          QR kod <span className="text-white text-xs">(optional)</span>
         </label>
         <input
-          id="new-guest-responsible"
-          value={form.responsible}
-          onChange={(event) => handleChange('responsible', event.target.value)}
-          placeholder="Responsible person"
-          className="rounded-lg bg-white/20 border border-white/30 text-white placeholder-white/70 px-3 py-2"
-        />
-      </div>
-      <div style={{ display: 'grid', gap: '8px' }}>
-        <label className="text-sm font-medium text-white" htmlFor="new-guest-plus-one">
-          Plus one <span className="text-white text-xs">(optional)</span>
-        </label>
-        <input
-          id="new-guest-plus-one"
-          value={form.plusOne}
-          onChange={(event) => handleChange('plusOne', event.target.value)}
-          placeholder="Plus one name"
+          id="new-guest-qr"
+          value={form.qrCode}
+          onChange={(event) => handleChange('qrCode', event.target.value)}
+          placeholder="QR link"
           className="rounded-lg bg-white/20 border border-white/30 text-white placeholder-white/70 px-3 py-2"
         />
       </div>

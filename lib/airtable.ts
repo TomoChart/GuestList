@@ -5,15 +5,16 @@ import { Guest } from '../types/Guest';
 import { airtableClient, AIRTABLE_TABLE_PATH } from './airtableClient';
 
 export const Fields = {
-  department: 'PMZ Department',
-  responsible: 'PMZ Responsible',
-  company: 'Company',
-  guest: 'Guest',
-  plusOne: 'Plus one',
+  organization: 'Organization',
+  guest: 'Guest name',
+  guestSurname: 'Guest surname',
+  email: 'email',
+  company: 'Company_name',
+  qrCode: 'QR kod',
   arrival: 'Arrival Confirmation',
   guestIn: 'Guest CheckIn',
-  plusOneIn: 'Plus one CheckIn',
   gift: 'Farewell gift',
+  checkInTime: 'CheckIn Time',
 } as const;
 
 type AirtableFields = Record<string, unknown>;
@@ -26,15 +27,15 @@ interface AirtableRecord {
 type AirtableUpdateFields = Record<string, boolean | string | null>;
 
 const FIELD_ALIASES = {
-  department: [Fields.department, 'PMZ Deparment'],
-  responsible: [Fields.responsible],
-  company: [Fields.company],
+  organization: [Fields.organization],
   guestName: [Fields.guest],
-  companionName: [Fields.plusOne],
+  guestSurname: [Fields.guestSurname],
+  email: [Fields.email],
+  company: [Fields.company],
+  qrCode: [Fields.qrCode],
   arrivalConfirmation: [Fields.arrival, 'Arrival Confirmation '],
   checkInGuest: [Fields.guestIn],
-  checkInCompanion: [Fields.plusOneIn],
-  checkInTime: ['CheckIn Time'],
+  checkInTime: [Fields.checkInTime],
   giftReceived: [Fields.gift],
   giftReceivedTime: ['Farewell time'],
 } as const;
@@ -114,11 +115,12 @@ function mapRecordToGuest(record: AirtableRecord): Guest {
 
   return {
     id: record.id,
-    department: getFieldValue(getStringField, fields, FIELD_ALIASES.department) ?? '',
-    responsible: getFieldValue(getStringField, fields, FIELD_ALIASES.responsible) ?? '',
+    organization: getFieldValue(getStringField, fields, FIELD_ALIASES.organization) ?? '',
     company: getFieldValue(getStringField, fields, FIELD_ALIASES.company) ?? '',
     guestName: getFieldValue(getStringField, fields, FIELD_ALIASES.guestName) ?? '',
-    companionName: getFieldValue(getStringField, fields, FIELD_ALIASES.companionName) ?? undefined,
+    guestSurname: getFieldValue(getStringField, fields, FIELD_ALIASES.guestSurname) ?? '',
+    email: getFieldValue(getStringField, fields, FIELD_ALIASES.email) ?? '',
+    qrCode: getFieldValue(getStringField, fields, FIELD_ALIASES.qrCode) ?? '',
     arrivalConfirmation: mapArrivalConfirmation(
       FIELD_ALIASES.arrivalConfirmation.reduce<unknown | undefined>((current, alias) => {
         if (current !== undefined && current !== null && current !== '') {
@@ -129,7 +131,6 @@ function mapRecordToGuest(record: AirtableRecord): Guest {
       }, undefined)
     ),
     checkInGuest: getBooleanField(fields, FIELD_ALIASES.checkInGuest[0]),
-    checkInCompanion: getBooleanField(fields, FIELD_ALIASES.checkInCompanion[0]),
     checkInTime: getFieldValue(getStringField, fields, FIELD_ALIASES.checkInTime) ?? undefined,
     giftReceived: getBooleanField(fields, FIELD_ALIASES.giftReceived[0]),
     giftReceivedTime: getFieldValue(getStringField, fields, FIELD_ALIASES.giftReceivedTime) ?? undefined,
@@ -167,66 +168,59 @@ function includesInsensitive(value: string | undefined, search: string) {
 
 export async function getGuests({
   q,
-  department,
-  responsible,
 }: {
   q?: string;
-  department?: string;
-  responsible?: string;
 }): Promise<Guest[]> {
   const records = await fetchAllRecords();
   const guests = records.map(mapRecordToGuest);
 
   return guests.filter((guest) => {
-    const matchesQuery = q ? [guest.guestName, guest.companionName, guest.responsible, guest.company].some((value) => includesInsensitive(value, q)) : true;
-    const matchesDepartment = department ? guest.department === department : true;
-    const matchesResponsible = responsible ? guest.responsible === responsible : true;
+    const matchesQuery = q
+      ? [guest.guestName, guest.guestSurname, guest.organization, guest.company, guest.email, guest.qrCode].some(
+          (value) => includesInsensitive(value, q)
+        )
+      : true;
 
-    return matchesQuery && matchesDepartment && matchesResponsible;
+    return matchesQuery;
   });
 }
 
 export async function checkInGuest({
   recordId,
   guestArrived,
-  companionArrived,
 }: {
   recordId: string;
   guestArrived: boolean;
-  companionArrived: boolean;
 }): Promise<Guest> {
-  const checkInTimestamp = guestArrived || companionArrived ? dayjs().toISOString() : null;
+  const checkInTimestamp = guestArrived ? dayjs().toISOString() : null;
   let lastUnknownFieldError: unknown;
 
   for (const guestField of FIELD_ALIASES.checkInGuest) {
-    for (const companionField of FIELD_ALIASES.checkInCompanion) {
-      for (const timeField of FIELD_ALIASES.checkInTime) {
-        const fields: AirtableUpdateFields = {
-          [guestField]: guestArrived,
-          [companionField]: companionArrived,
-          [timeField]: checkInTimestamp,
-        };
+    for (const timeField of FIELD_ALIASES.checkInTime) {
+      const fields: AirtableUpdateFields = {
+        [guestField]: guestArrived,
+        [timeField]: checkInTimestamp,
+      };
 
-        try {
-          const { data } = await airtableClient.patch<AirtableRecord>(
-            `${AIRTABLE_TABLE_PATH}/${encodeURIComponent(recordId)}`,
-            { fields },
-            {
-              headers: {
-                'Content-Type': 'application/json',
-              },
-            }
-          );
-
-          return mapRecordToGuest(data);
-        } catch (error) {
-          if (isUnknownFieldError(error)) {
-            lastUnknownFieldError = error;
-            continue;
+      try {
+        const { data } = await airtableClient.patch<AirtableRecord>(
+          `${AIRTABLE_TABLE_PATH}/${encodeURIComponent(recordId)}`,
+          { fields },
+          {
+            headers: {
+              'Content-Type': 'application/json',
+            },
           }
+        );
 
-          throw error;
+        return mapRecordToGuest(data);
+      } catch (error) {
+        if (isUnknownFieldError(error)) {
+          lastUnknownFieldError = error;
+          continue;
         }
+
+        throw error;
       }
     }
   }
@@ -277,14 +271,14 @@ export async function toggleGift({ recordId, value }: { recordId: string; value:
 
 function validateFieldAliases() {
   const requiredFields: (keyof typeof FIELD_ALIASES)[] = [
-    'department',
-    'responsible',
+    'organization',
     'company',
     'guestName',
-    'companionName',
+    'guestSurname',
+    'email',
+    'qrCode',
     'arrivalConfirmation',
     'checkInGuest',
-    'checkInCompanion',
     'checkInTime',
     'giftReceived',
     'giftReceivedTime',
